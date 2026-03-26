@@ -1,0 +1,29 @@
+# Extends the gateway stack with a node-host built from ./node-host/Dockerfile.
+# Usage from examples/:
+#   docker compose --env-file .env -f docker-compose.gateway.yml -f docker-compose.gateway-and-node-host.yml up -d
+#
+# Ensure OPENCLAW_ALLOW_INSECURE_PRIVATE_WS=1 in .env for typical bridge-network ws:// setups
+# (see docs/02-node-host-container.md).
+
+services:
+  openclaw-node-host:
+    build:
+      context: ./node-host
+      dockerfile: Dockerfile
+    image: openclaw-node-host:local
+    environment:
+      OPENCLAW_GATEWAY_TOKEN: ${OPENCLAW_GATEWAY_TOKEN:-}
+      OPENCLAW_ALLOW_INSECURE_PRIVATE_WS: ${OPENCLAW_ALLOW_INSECURE_PRIVATE_WS:-1}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      ANTHROPIC_OAUTH_TOKEN: ${ANTHROPIC_OAUTH_TOKEN:-${CLAUDE_CODE_OAUTH_TOKEN:-}}
+      TZ: ${OPENCLAW_TZ:-UTC}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${OPENCLAW_WORKSPACE_DIR:?Set OPENCLAW_WORKSPACE_DIR in .env}:/workspace
+      - ${OPENCLAW_CONFIG_DIR:?Set OPENCLAW_CONFIG_DIR in .env}/node-host:/root/.openclaw
+    depends_on:
+      openclaw-gateway:
+        condition: service_healthy
+    command: ["openclaw", "node", "run", "--host", "openclaw-gateway", "--port", "18789"]
+    restart: unless-stopped
+    init: true
